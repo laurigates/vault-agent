@@ -1,0 +1,6 @@
+# Text files are stored and checked out with LF.
+* text=auto eol=lf
+
+# Generated: collapsed in diffs, left out of language stats.
+src/vault_agent/prompts/generated/** linguist-generated
+uv.lock linguist-generated

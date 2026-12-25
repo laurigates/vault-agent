@@ -37,7 +37,7 @@ jobs:
           uv run ruff check --output-format=github .
           uv run ruff format --check .
       - name: Test
-        run: uv run pytest -q
+        run: uv run pytest -q --cov
       - name: Compiled prompt artifacts are current
         # The standalone install serves pre-compiled prompts from
         # src/vault_agent/prompts/generated/ (ADR-0006). In this repo the
