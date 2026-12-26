@@ -17,10 +17,15 @@
 
 ```bash
 
-# Find any Templater leak
-rg '<%\s*tp\.' --glob '*.md'
-rg '\{\{title\}\}|\{\{date\}\}' --glob '*.md'
+# Any Templater leak: also <%* code blocks and <% await tp… %>
+rg '<%' --glob '*.md' --glob '!Templates/**' .
+
+# Core-template variables, with or without a format: {{date:YYYY-MM-DD}}
+rg '\{\{(title|date|time)(:[^}]*)?\}\}' --glob '*.md' --glob '!Templates/**' .
 ```
+
+Keep the trailing `.`: without a path, `rg` searches stdin whenever stdin is a
+pipe or socket, and hangs in an agent shell.
 
 
 ## Fixing `<% tp.file.cursor(1) %>`
@@ -97,5 +102,5 @@ Work-namespace daily notes that contain literal `{{title}}` in the heading — f
 ## Safety
 
 - Never edit `Templates/*.md` when fixing leakage — templates are supposed to contain Templater syntax.
-- Never run a blanket `sed -i 's/{{title}}/.../'` — always use file-specific `Edit` calls so the title derivation is correct per file.
+- Never replace `{{title}}` across files with one blanket substitution — always use file-specific `Edit` calls so the title derivation is correct per file.
 - When you encounter `<% tp.system.prompt(...) %>`, don't guess the answer — flag for user.

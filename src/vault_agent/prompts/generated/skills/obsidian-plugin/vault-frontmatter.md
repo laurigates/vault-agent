@@ -27,7 +27,7 @@ Rules:
 | Legacy `id:` | `^id:` inside frontmatter block | Strip entire line |
 | Bare placeholder tag | YAML tag value exactly `📝`, `🌱`, or `📝/🌱` | Remove if note has other useful tags; else leave |
 | Null tag | YAML tag value literally `null` | Remove list entry |
-| Templater leak | `<% tp\.` or `\{\{title\}\}` or `\{\{date\}\}` | Replace `{{title}}` with filename stem; strip `<% tp.* %>` |
+| Templater leak | `<%` or `\{\{(title\|date\|time)(:[^}]*)?\}\}` | Replace `{{title}}` with filename stem; strip `<% tp.* %>` |
 | Corrupt emoji | Tag contains Unicode replacement char `\ufffd` | Flag for manual fix — don't guess |
 | Missing work context | File under the work namespace (e.g. `work/`) without `context: work` | Add the line |
 
@@ -82,11 +82,11 @@ tags:
 
 Use `Edit` with small targeted `old_string` / `new_string` replacements that preserve exact indentation. Never rewrite whole files when a line edit suffices — it minimizes the commit diff and makes reviews easy.
 
-For bulk fixes across many files, drive from a script that emits one `Edit` call per file rather than running `sed` in `Bash`. The commit-per-category pattern (`fix(tags): strip bare 📝 from 639 notes`) relies on keeping all edits in one logical batch.
+For bulk fixes across many files, make one `Edit` call per file rather than running `sed` in `Bash`. The commit-per-category pattern (`fix(tags): strip bare 📝 from 639 notes`) relies on keeping all edits in one logical batch.
 
 
 ## Safety
 
-- Never write to `.obsidian/`, `.claude/`, `.git/`, `Files/`. The safety hook enforces this.
+- Never write to `.obsidian/`, `.claude/`, `.git/`, `Files/`. This plugin ships no hook that enforces it.
 - Never add frontmatter to daily notes in `Notes/` or `work/notes/` without verifying — they often don't need any.
 - When in doubt about what a placeholder tag meant, leave the note unchanged and report it rather than guess.

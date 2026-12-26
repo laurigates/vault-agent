@@ -61,22 +61,32 @@ More than 5 tags suggests the note mixes topics and should be split, or that tag
 ```bash
 
 # Notes with a bare 📝 or 🌱 tag on its own line
-rg -l '^\s*-\s+(📝|🌱|📝/🌱)\s*$' --glob '*.md'
+rg -l '^\s*-\s+(📝|🌱|📝/🌱)\s*$' --glob '*.md' .
 
 
 # Notes with competing security prefixes
-rg -l '🔒/security' --glob '*.md'
-rg -l '🔍/security' --glob '*.md'
+rg -l '🔒/security' --glob '*.md' .
+rg -l '🔍/security' --glob '*.md' .
 
 
 # Flat (non-emoji-prefix) tags
-rg '^\s*-\s+[a-z][a-z0-9_-]+\s*$' --glob '*.md'
+rg '^\s*-\s+[a-z][a-z0-9_-]+\s*$' --glob '*.md' .
+
+
+# Inline lists, which the per-line patterns do not see: tags: [📝, neovim]
+rg '^tags:\s*\[' --glob '*.md' .
 ```
+
+Keep the trailing `.`: without a path, `rg` searches stdin whenever stdin is a
+pipe or socket, and hangs in an agent shell.
+
+The per-line patterns also match one-word bullets in the note body, so confirm
+that a hit sits between the leading `---` fences before editing it.
 
 
 ## Offline Fallback (App Closed)
 
-The detection methodology above is unchanged — only the **data source** changes when Obsidian (and its `obsidian` CLI / live tag index) is closed. The `obsidian tags`/`tag` queries in `search-discovery` are the **live-index** path; parsing the `.md` corpus directly with the `rg` Detection snippets above is the **deterministic headless default**, and for batch/scheduled audits it is often the better choice (reproducible, free of app/index state). `vault-frontmatter` already operates this way.
+The detection methodology above is unchanged — only the **data source** changes when Obsidian (and its `obsidian` CLI / live tag index) is closed. The `tags`/`tag` queries in `search-discovery` are the **live-index** path; parsing the `.md` corpus directly with the `rg` Detection snippets above is the **deterministic headless default**, and for batch/scheduled audits it is often the better choice (reproducible, free of app/index state). `vault-frontmatter` already operates this way.
 
 Tag taxonomy is pure frontmatter — read each note's YAML block between the leading `---` fences and extract `tags` (and `aliases` / `context` where relevant); see `vault-frontmatter` for YAML-block mechanics. The consolidation and bare-placeholder passes need no running app: the `rg` snippets above read tags straight from the files.
 

@@ -87,13 +87,15 @@ Don't promote aggressively — the work namespace exists for a reason.
 fd -e md . work/z -x wc -c {} | sort -n
 
 
-# Ones with `redirect` tag
+# Ones with an inline `redirect` tag (the canonical form)
 rg -l '^tags:.*\bredirect\b' work/z/ --glob '*.md'
 
 
 # Large ones without `redirect` tag (candidates for conversion)
-rg -L -l '^tags:.*\bredirect\b' work/z/ --glob '*.md'
+rg --files-without-match '^tags:.*\bredirect\b' work/z/ --glob '*.md'
 ```
+
+In `rg`, `-L` means `--follow`, not grep's files-without-match.
 
 Vault-agent's `analyze_stubs` gives the full classification.
 
@@ -105,7 +107,7 @@ The detection methodology above is unchanged — only the **data source** change
 Parse the corpus directly:
 
 - **Frontmatter** — read each note's YAML block between the leading `---` fences; extract `tags`, `aliases`, `context`. See `vault-frontmatter` for YAML-block mechanics.
-- **Wikilinks** — match `[[Target]]`, `[[Target|Alias]]`, `[[Target#Heading]]`, `[[folder/Target]]`, and `![[embed]]`. Resolve each target to a note by **basename**, then **relative path**, then **alias** (from frontmatter), all **case-insensitive**. Resolve `![[embed]]` against attachments as well as notes — the attachment folder is per-vault configurable, so read it from `.obsidian/app.json` (`attachmentFolderPath`) and fall back to the vault root / `Files/` only when that key is unset.
+- **Wikilinks** — match `[[Target]]`, `[[Target|Alias]]`, `[[Target#Heading]]`, `[[folder/Target]]`, and `![[embed]]`. Resolve each target to a note by **basename**, then **relative path**, both **case-insensitive**. Obsidian does not resolve `[[Alias]]` through frontmatter `aliases` (it writes `[[Note|Alias]]`), so an alias-only match is still unresolved: report it as a broken link with a known fix. Resolve `![[embed]]` against attachments as well as notes — the attachment folder is per-vault configurable, so read it from `.obsidian/app.json` (`attachmentFolderPath`) and fall back to the vault root / `Files/` only when that key is unset.
 
 Classify each stub from parsed inputs only: file size (`wc -c`), the `redirect` frontmatter tag, and a **basename** match against `Zettelkasten/` — the same inputs `analyze_stubs` uses. The redirect body's `[[Zettelkasten/Foo|Foo]]` target is verified with the resolution cascade above.
 
@@ -149,7 +151,7 @@ Rules:
 | Legacy `id:` | `^id:` inside frontmatter block | Strip entire line |
 | Bare placeholder tag | YAML tag value exactly `📝`, `🌱`, or `📝/🌱` | Remove if note has other useful tags; else leave |
 | Null tag | YAML tag value literally `null` | Remove list entry |
-| Templater leak | `<% tp\.` or `\{\{title\}\}` or `\{\{date\}\}` | Replace `{{title}}` with filename stem; strip `<% tp.* %>` |
+| Templater leak | `<%` or `\{\{(title\|date\|time)(:[^}]*)?\}\}` | Replace `{{title}}` with filename stem; strip `<% tp.* %>` |
 | Corrupt emoji | Tag contains Unicode replacement char `\ufffd` | Flag for manual fix — don't guess |
 | Missing work context | File under the work namespace (e.g. `work/`) without `context: work` | Add the line |
 
@@ -204,11 +206,11 @@ tags:
 
 Use `Edit` with small targeted `old_string` / `new_string` replacements that preserve exact indentation. Never rewrite whole files when a line edit suffices — it minimizes the commit diff and makes reviews easy.
 
-For bulk fixes across many files, drive from a script that emits one `Edit` call per file rather than running `sed` in `Bash`. The commit-per-category pattern (`fix(tags): strip bare 📝 from 639 notes`) relies on keeping all edits in one logical batch.
+For bulk fixes across many files, make one `Edit` call per file rather than running `sed` in `Bash`. The commit-per-category pattern (`fix(tags): strip bare 📝 from 639 notes`) relies on keeping all edits in one logical batch.
 
 
 ## Safety
 
-- Never write to `.obsidian/`, `.claude/`, `.git/`, `Files/`. The safety hook enforces this.
+- Never write to `.obsidian/`, `.claude/`, `.git/`, `Files/`. This plugin ships no hook that enforces it.
 - Never add frontmatter to daily notes in `Notes/` or `work/notes/` without verifying — they often don't need any.
 - When in doubt about what a placeholder tag meant, leave the note unchanged and report it rather than guess.
