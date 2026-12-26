@@ -48,7 +48,7 @@ Rules:
 |-------|-----|
 | `tags: 🗺️` | Rewrite to `tags: [📝/moc]` |
 | `tags: [🗺, 📝/moc]` | Deduplicate to `tags: [📝/moc]` |
-| MOC in `work/z/` instead of `work/MOC/` | Move file |
+| MOC in `work/z/` instead of `work/MOC/` | Move with `vault-files` (`obsidian move`, updates links); a plain file move leaves path-qualified links broken |
 | Uses `[[Kanban/Foo]]` path-qualified links | Rewrite to `[[Foo]]` when basename unique |
 
 
@@ -68,7 +68,7 @@ The detection methodology above is unchanged — only the **data source** change
 Parse the corpus directly:
 
 - **Frontmatter** — read each note's YAML block between the leading `---` fences; extract `tags`, `aliases`, `context`. See `vault-frontmatter` for YAML-block mechanics.
-- **Wikilinks** — match `[[Target]]`, `[[Target|Alias]]`, `[[Target#Heading]]`, `[[folder/Target]]`, and `![[embed]]`. Resolve each target to a note by **basename**, then **relative path**, then **alias** (from frontmatter), all **case-insensitive**. Resolve `![[embed]]` against attachments as well as notes — the attachment folder is per-vault configurable, so read it from `.obsidian/app.json` (`attachmentFolderPath`) and fall back to the vault root / `Files/` only when that key is unset.
+- **Wikilinks** — match `[[Target]]`, `[[Target|Alias]]`, `[[Target#Heading]]`, `[[folder/Target]]`, and `![[embed]]`. Resolve each target to a note by **basename**, then **relative path**, both **case-insensitive**. Obsidian does not resolve `[[Alias]]` through frontmatter `aliases` (it writes `[[Note|Alias]]`), so an alias-only match is still unresolved: report it as a broken link with a known fix. Resolve `![[embed]]` against attachments as well as notes — the attachment folder is per-vault configurable, so read it from `.obsidian/app.json` (`attachmentFolderPath`) and fall back to the vault root / `Files/` only when that key is unset.
 
 Coverage analysis offline: for each tag category, count notes whose parsed frontmatter `tags` place them in the category but which no `📝/moc`-tagged note links to (via the resolution cascade). That is the same uncovered count `mocs.analyze_mocs` produces from the live index.
 
@@ -204,22 +204,32 @@ More than 5 tags suggests the note mixes topics and should be split, or that tag
 ```bash
 
 # Notes with a bare 📝 or 🌱 tag on its own line
-rg -l '^\s*-\s+(📝|🌱|📝/🌱)\s*$' --glob '*.md'
+rg -l '^\s*-\s+(📝|🌱|📝/🌱)\s*$' --glob '*.md' .
 
 
 # Notes with competing security prefixes
-rg -l '🔒/security' --glob '*.md'
-rg -l '🔍/security' --glob '*.md'
+rg -l '🔒/security' --glob '*.md' .
+rg -l '🔍/security' --glob '*.md' .
 
 
 # Flat (non-emoji-prefix) tags
-rg '^\s*-\s+[a-z][a-z0-9_-]+\s*$' --glob '*.md'
+rg '^\s*-\s+[a-z][a-z0-9_-]+\s*$' --glob '*.md' .
+
+
+# Inline lists, which the per-line patterns do not see: tags: [📝, neovim]
+rg '^tags:\s*\[' --glob '*.md' .
 ```
+
+Keep the trailing `.`: without a path, `rg` searches stdin whenever stdin is a
+pipe or socket, and hangs in an agent shell.
+
+The per-line patterns also match one-word bullets in the note body, so confirm
+that a hit sits between the leading `---` fences before editing it.
 
 
 ## Offline Fallback (App Closed)
 
-The detection methodology above is unchanged — only the **data source** changes when Obsidian (and its `obsidian` CLI / live tag index) is closed. The `obsidian tags`/`tag` queries in `search-discovery` are the **live-index** path; parsing the `.md` corpus directly with the `rg` Detection snippets above is the **deterministic headless default**, and for batch/scheduled audits it is often the better choice (reproducible, free of app/index state). `vault-frontmatter` already operates this way.
+The detection methodology above is unchanged — only the **data source** changes when Obsidian (and its `obsidian` CLI / live tag index) is closed. The `tags`/`tag` queries in `search-discovery` are the **live-index** path; parsing the `.md` corpus directly with the `rg` Detection snippets above is the **deterministic headless default**, and for batch/scheduled audits it is often the better choice (reproducible, free of app/index state). `vault-frontmatter` already operates this way.
 
 Tag taxonomy is pure frontmatter — read each note's YAML block between the leading `---` fences and extract `tags` (and `aliases` / `context` where relevant); see `vault-frontmatter` for YAML-block mechanics. The consolidation and bare-placeholder passes need no running app: the `rg` snippets above read tags straight from the files.
 
@@ -249,7 +259,7 @@ When renaming a tag across the whole vault, batch into one commit titled `fix(ta
 
 | Class | Where | Treat as |
 |-------|-------|----------|
-| Inbox items | `Inbox/*.md` | Expected; process via `/process-inbox` |
+| Inbox items | `Inbox/*.md` | Expected; process with the vault's inbox workflow |
 | Daily notes | `Notes/YYYY-MM-DD.md`, `work/notes/…` | Expected; they link out but rarely in |
 | Standalone references | `Zettelkasten/*.md` with 0↔0 | **Meaningful** — add linkage |
 | Kanban board notes | `Kanban/*.md` | Usually acceptable; boards are self-contained |
@@ -265,7 +275,7 @@ The detection methodology above is unchanged — only the **data source** change
 Parse the corpus directly:
 
 - **Frontmatter** — read each note's YAML block between the leading `---` fences; extract `tags`, `aliases`, `context`. See `vault-frontmatter` for YAML-block mechanics.
-- **Wikilinks** — match `[[Target]]`, `[[Target|Alias]]`, `[[Target#Heading]]`, `[[folder/Target]]`, and `![[embed]]`. Resolve each target to a note by **basename**, then **relative path**, then **alias** (from frontmatter), all **case-insensitive**. Resolve `![[embed]]` against attachments as well as notes — the attachment folder is per-vault configurable, so read it from `.obsidian/app.json` (`attachmentFolderPath`) and fall back to the vault root / `Files/` only when that key is unset.
+- **Wikilinks** — match `[[Target]]`, `[[Target|Alias]]`, `[[Target#Heading]]`, `[[folder/Target]]`, and `![[embed]]`. Resolve each target to a note by **basename**, then **relative path**, both **case-insensitive**. Obsidian does not resolve `[[Alias]]` through frontmatter `aliases` (it writes `[[Note|Alias]]`), so an alias-only match is still unresolved: report it as a broken link with a known fix. Resolve `![[embed]]` against attachments as well as notes — the attachment folder is per-vault configurable, so read it from `.obsidian/app.json` (`attachmentFolderPath`) and fall back to the vault root / `Files/` only when that key is unset.
 
 Build the link graph from the resolved wikilinks: a note is an orphan when no resolved link targets it (zero incoming) **and** it emits no link that resolves (zero outgoing). The class table above (Inbox / daily / Archive) is path-derived and works identically offline.
 

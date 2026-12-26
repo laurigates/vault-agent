@@ -14,8 +14,8 @@
 
 ## Resolution Rules
 
-1. **Unqualified target** (`[[Docker]]`) resolves to any note with basename `Docker.md`. If two exist (e.g. `Zettelkasten/Docker.md` and `work/z/Docker.md`), Obsidian picks one non-deterministically — ambiguous.
-2. **Path-qualified target** (`[[Kanban/Main]]`) resolves to `Kanban/Main.md` exactly — no basename fallback.
+1. **Unqualified target** (`[[Docker]]`) resolves to any note with basename `Docker.md`. If two exist (e.g. `Zettelkasten/Docker.md` and `work/z/Docker.md`), the pick depends on where the linking note sits (a note in the same folder wins) — ambiguous.
+2. **Path-qualified target** (`[[Kanban/Main]]`) resolves to the note whose path ends in `Kanban/Main.md` — no basename fallback.
 3. **Embeds** (`![[X]]`) follow the same resolution. Image embeds typically target files under `Files/`.
 
 
@@ -45,16 +45,24 @@ The preferred pattern is #1: keep canonical content in `Zettelkasten/`, make `wo
 
 ```bash
 
-# Build a set of note basenames
-fd -e md -x basename {} .md
+# Basename targets that match no note (case-insensitive). -r '$1' drops the
+
+# leading [[, sed drops any folder prefix and the \ of a \| table escape.
+comm -23 \
+  <(rg -oIN '\[\[([^\]|#^]+)' -r '$1' --glob '*.md' . | sed 's|.*/||; s|\\$||' | tr '[:upper:]' '[:lower:]' | sort -u) \
+  <(fd -e md -x echo '{/.}' | tr '[:upper:]' '[:lower:]' | sort -u)
 
 
-# Find all wikilinks
-rg -o '\[\[([^\]|#]+)' --no-filename --glob '*.md'
-
-
-# Broken links: pipe the above through comm(1) against the basename set
+# Files and lines that hold one of them
+rg -n -i -F '[[OldTopic' --glob '*.md' .
 ```
+
+Keep the trailing `.`: without a path, `rg` searches stdin whenever stdin is a
+pipe or socket, and hangs in an agent shell.
+
+Embeds of attachments (`![[Image.png]]`) show up in the first list; check those
+against the attachment folder. A path-qualified link whose folder is wrong does
+not show up, because only the basename is compared.
 
 A more accurate scan uses the `links.analyze_links` analyzer in vault-agent, which handles aliases, sections, and embeds correctly.
 
@@ -66,9 +74,9 @@ The detection methodology above is unchanged — only the **data source** change
 Parse the corpus directly:
 
 - **Frontmatter** — read each note's YAML block between the leading `---` fences; extract `tags`, `aliases`, `context`. See `vault-frontmatter` for YAML-block mechanics.
-- **Wikilinks** — match `[[Target]]`, `[[Target|Alias]]`, `[[Target#Heading]]`, `[[folder/Target]]`, and `![[embed]]`. Resolve each target to a note by **basename**, then **relative path**, then **alias** (from frontmatter), all **case-insensitive**. Resolve `![[embed]]` against attachments as well as notes — the attachment folder is per-vault configurable, so read it from `.obsidian/app.json` (`attachmentFolderPath`) and fall back to the vault root / `Files/` only when that key is unset.
+- **Wikilinks** — match `[[Target]]`, `[[Target|Alias]]`, `[[Target#Heading]]`, `[[folder/Target]]`, and `![[embed]]`. Resolve each target to a note by **basename**, then **relative path**, both **case-insensitive**. Obsidian does not resolve `[[Alias]]` through frontmatter `aliases` (it writes `[[Note|Alias]]`), so an alias-only match is still unresolved: report it as a broken link with a known fix. Resolve `![[embed]]` against attachments as well as notes — the attachment folder is per-vault configurable, so read it from `.obsidian/app.json` (`attachmentFolderPath`) and fall back to the vault root / `Files/` only when that key is unset.
 
-A link is **broken** when its target resolves to no note after the basename → relpath → alias (case-insensitive) cascade — embeds against attachments included. A target is **ambiguous** when its basename matches 2+ notes (the cross-namespace case above). Feed the Detection snippet's output through this resolution cascade to reproduce the `unresolved` audit headlessly.
+A link is **broken** when its target resolves to no note after the basename → relpath (case-insensitive) cascade — embeds against attachments included. A target is **ambiguous** when its basename matches 2+ notes (the cross-namespace case above). Feed the Detection snippet's output through this resolution cascade to reproduce the `unresolved` audit headlessly.
 
 
 ## Rewriting Strategy
@@ -79,7 +87,7 @@ For a known-broken target with many references, rewrite in one commit:
 fix(links): rewrite 44 × [[OldTopic]] → [[Topic]]
 ```
 
-Use `Edit` with `replace_all=True` for the target string within each note. Don't use shell `sed` — it doesn't handle the frontmatter / codeblock boundary correctly, and Edit's per-file atomicity makes the commit review straightforward.
+Use `Edit` with `replace_all=True` for the target string within each note. Don't rewrite links with a shell substitution — it doesn't handle the frontmatter / codeblock boundary correctly, and Edit's per-file atomicity makes the commit review straightforward.
 
 For small-count broken targets (1–2 references each), report them and let the user decide whether to delete the link, create the note, or redirect.
 
