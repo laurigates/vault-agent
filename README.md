@@ -146,9 +146,7 @@ See [ADR-0004](docs/adr/0004-safety-hooks-vault-paths.md).
 
 ```bash
 uv sync
-uv run pytest
-uv run ruff check .
-uv run python scripts/compile_prompts.py --check
+just check
 ```
 
 Full audit against a real vault:

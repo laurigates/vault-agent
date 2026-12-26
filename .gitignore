@@ -13,3 +13,9 @@ build/
 .ruff_cache/
 .coverage
 htmlcov/
+
+# Claude Code runtime state (managed by /configure:gitignore)
+.claude/worktrees/
+/worktrees/
+.claude/scheduled_tasks.lock
+.claude/settings.local.json
