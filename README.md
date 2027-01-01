@@ -5,17 +5,14 @@ Claude Agent SDK application for Obsidian vault maintenance — tag consolidatio
 ## Install
 
 ```bash
-# From PyPI (after the first release)
-uv tool install vault-agent
-
-# From source
 uv tool install git+https://github.com/laurigates/vault-agent
 ```
+
+Not on PyPI yet; see [Releasing](#releasing).
 
 ## Quick start
 
 ```bash
-
 # Read-only audit — no LLM, no writes
 vault-agent analyze ~/Documents/MyVault
 vault-agent health  ~/Documents/MyVault
